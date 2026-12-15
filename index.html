@@ -3,15 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#edf5f0">
   <title>Family Spending</title>
-  <link rel="stylesheet" href="styles.css?v=expense-date">
+  <link rel="stylesheet" href="styles.css?v=cat-theme">
   <script defer src="supabase-config.js"></script>
-  <script defer src="app.js?v=expense-date"></script>
+  <script defer src="app.js?v=cat-theme"></script>
 </head>
 <body>
   <main class="shell">
     <header class="page-header">
-      <h1>Family Spending</h1>
+      <h1><span class="cat-mark" aria-hidden="true"></span> Family Spending</h1>
       <button type="button" class="quiet" id="lock-tracker" hidden>Lock this browser</button>
     </header>
 
@@ -41,6 +42,7 @@
             <div><dt>Spent</dt><dd id="spent">—</dd></div>
           </dl>
         </div>
+        <img class="overview-cats" src="assets/family-cats.webp" width="720" height="480" alt="">
         <div class="chart" aria-hidden="true">
           <div class="donut" id="donut"><span id="donut-label">—</span></div>
           <div class="legend"><span>Spent</span><span>Left</span></div>
@@ -56,7 +58,7 @@
         <button type="button" class="quiet retry" id="retry" hidden>Try again</button>
         <div class="table-wrap">
           <table>
-            <thead><tr><th scope="col" class="date">Date</th><th scope="col" class="item">Item</th><th scope="col" class="cost">Cost</th><th scope="col" class="remarks">Remarks</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <thead><tr><th scope="col" class="date">Date</th><th scope="col" class="item">Item</th><th scope="col" class="cost">Cost</th><th scope="col" class="remarks">Remarks</th><th scope="col" class="expense-actions"><span class="visually-hidden">Actions</span></th></tr></thead>
             <tbody id="expense-rows"></tbody>
           </table>
         </div>

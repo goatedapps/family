@@ -111,10 +111,16 @@ function expenseRow(expense) {
   const edit = document.createElement('button');
   edit.type = 'button';
   edit.className = 'edit';
-  edit.textContent = 'Edit';
-  edit.setAttribute('aria-label', `Edit ${expense.item}`);
+  edit.title = `Edit ${expense.item}`;
+  edit.setAttribute('aria-label', edit.title);
+  const pencil = document.createElement('span');
+  pencil.className = 'pencil';
+  pencil.setAttribute('aria-hidden', 'true');
+  edit.append(pencil);
   edit.addEventListener('click', () => openExpense(expense));
-  row.insertCell().append(edit);
+  const actions = row.insertCell();
+  actions.className = 'expense-actions';
+  actions.append(edit);
   return row;
 }
 
