@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Family Spending</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=expense-date">
   <script defer src="supabase-config.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="app.js?v=expense-date"></script>
 </head>
 <body>
   <main class="shell">
@@ -56,7 +56,7 @@
         <button type="button" class="quiet retry" id="retry" hidden>Try again</button>
         <div class="table-wrap">
           <table>
-            <thead><tr><th scope="col">Item</th><th scope="col" class="cost">Cost</th><th scope="col">Remarks</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <thead><tr><th scope="col" class="date">Date</th><th scope="col" class="item">Item</th><th scope="col" class="cost">Cost</th><th scope="col" class="remarks">Remarks</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
             <tbody id="expense-rows"></tbody>
           </table>
         </div>
@@ -70,6 +70,7 @@
       <h2 id="expense-title">Add expense</h2>
       <label>Item <input name="item" maxlength="120" required autofocus></label>
       <label>Cost ($) <input name="cost" inputmode="decimal" maxlength="9" placeholder="0.00" required></label>
+      <label id="expense-date-field" hidden>Date <input type="date" name="expenseDate" required disabled></label>
       <label>Remarks <span class="optional">(optional)</span><textarea name="remarks" rows="3" maxlength="1000"></textarea></label>
       <p class="error" id="expense-error" role="alert" hidden></p>
       <div class="dialog-actions">

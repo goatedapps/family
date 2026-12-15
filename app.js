@@ -1,10 +1,13 @@
 const budgets = { SD: 5000, RM: 13000, RQ: 5000 };
 const currency = new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD' });
+const calendarDate = new Intl.DateTimeFormat('en-SG', { dateStyle: 'medium', timeZone: 'UTC' });
 const byId = (id) => document.getElementById(id);
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 const dialog = byId('expense-dialog');
 const expenseForm = byId('expense-form');
 const itemInput = expenseForm.elements.namedItem('item');
+const dateInput = expenseForm.elements.namedItem('expenseDate');
+const dateField = byId('expense-date-field');
 const unlockForm = byId('unlock');
 const storageKey = 'family-spending-browser-access';
 
@@ -89,11 +92,21 @@ function render() {
 
 function expenseRow(expense) {
   const row = document.createElement('tr');
-  row.insertCell().textContent = expense.item;
+  const date = row.insertCell();
+  date.className = 'date';
+  const time = document.createElement('time');
+  time.dateTime = expense.expense_date;
+  time.textContent = calendarDate.format(new Date(`${expense.expense_date}T00:00:00Z`));
+  date.append(time);
+  const item = row.insertCell();
+  item.className = 'item';
+  item.textContent = expense.item;
   const cost = row.insertCell();
   cost.className = 'cost';
   cost.textContent = formatMoney(expense.cost_cents);
-  row.insertCell().textContent = expense.remarks || '—';
+  const remarks = row.insertCell();
+  remarks.className = 'remarks';
+  remarks.textContent = expense.remarks || '—';
 
   const edit = document.createElement('button');
   edit.type = 'button';
@@ -103,6 +116,10 @@ function expenseRow(expense) {
   edit.addEventListener('click', () => openExpense(expense));
   row.insertCell().append(edit);
   return row;
+}
+
+function newestFirst(a, b) {
+  return b.expense_date.localeCompare(a.expense_date) || b.created_at.localeCompare(a.created_at);
 }
 
 for (const [index, tab] of tabs.entries()) {
@@ -141,7 +158,7 @@ async function loadExpenses() {
       if (page.length < 500) break;
       cursor = page.at(-1).id;
     }
-    expenses = all.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    expenses = all.sort(newestFirst);
   } catch (error) {
     if (accessToken !== token || handleExpiredAccess(error)) return;
     readError = true;
@@ -154,6 +171,9 @@ function openExpense(expense) {
   expenseForm.reset();
   itemInput.value = expense?.item ?? '';
   expenseForm.elements.cost.value = expense ? (expense.cost_cents / 100).toFixed(2) : '';
+  dateField.hidden = !expense;
+  dateInput.disabled = !expense;
+  dateInput.value = expense?.expense_date ?? '';
   expenseForm.elements.remarks.value = expense?.remarks ?? '';
   byId('expense-title').textContent = `${expense ? 'Edit' : 'Add'} expense for ${child}`;
   byId('delete-expense').hidden = !expense;
@@ -170,6 +190,7 @@ async function saveExpense(remove = false) {
   const amount = fields.cost.value.trim();
   const validAmount = /^(?:\d{1,6}(?:\.\d{1,2})?|\.\d{1,2})$/.test(amount);
   const cents = Math.round(Number(amount) * 100);
+  const expenseDate = dateInput.value;
 
   if (!remove && !item) {
     showMessage('expense-error', 'Enter an item name.');
@@ -200,10 +221,11 @@ async function saveExpense(remove = false) {
         p_item: item,
         p_cost_cents: cents,
         p_remarks: fields.remarks.value.trim(),
+        ...(existing && { p_expense_date: expenseDate }),
       });
       if (accessToken !== token) return;
       expenses = [data, ...expenses.filter((expense) => expense.id !== id)]
-        .sort((a, b) => b.created_at.localeCompare(a.created_at));
+        .sort(newestFirst);
     }
     dialog.close();
     render();
@@ -214,6 +236,7 @@ async function saveExpense(remove = false) {
   } finally {
     saving = false;
     for (const field of fields) field.disabled = false;
+    dateInput.disabled = dateField.hidden;
   }
 }
 

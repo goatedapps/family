@@ -2,13 +2,14 @@
 
 Track expenses and remaining balances for SD ($50), RM ($130), and RQ ($50).
 Each expense has an item, a cost in Singapore dollars, and optional remarks.
+New expenses use the current date in Singapore, and you can change the date when editing.
 The same family code unlocks one shared ledger across browsers and devices.
 Supabase validates the code and issues a browser token that the app remembers locally.
 Use **Lock this browser** to require the code again on that browser.
 
 ## Supabase setup
 
-1. In the Supabase dashboard, open the SQL Editor and run the [table migration](supabase/migrations/20261215000000_create_family_expenses.sql) and [family-code migration](supabase/migrations/20261215000001_add_family_code.sql), in that order.
+1. In the Supabase dashboard, run the SQL files in [supabase/migrations](supabase/migrations) in filename order.
 2. Open the project's **Connect** dialog and paste the Project URL and publishable key into [supabase-config.js](supabase-config.js).
 3. Generate a random family code with at least 128 bits of entropy and compute its SHA-256 digest locally.
    In SQL Editor, replace `SHA256_HEX` below with the hexadecimal digest.

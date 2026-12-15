@@ -73,10 +73,11 @@ table { width: 100%; border-collapse: collapse; text-align: left; }
 thead { background: #f8f7fc; color: var(--muted); }
 th, td { padding: .8rem clamp(.5rem, 2.5vw, 1.3rem); border-block-start: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
 th { font-size: .85rem; }
-th:first-child { width: 32%; }
-th:nth-child(3) { width: 48%; }
-td:first-child { font-weight: 650; }
-td:nth-child(3) { white-space: pre-wrap; color: var(--muted); }
+th.item { width: 28%; }
+th.remarks { width: 42%; }
+.date { white-space: nowrap; }
+td.item { font-weight: 650; }
+td.remarks { white-space: pre-wrap; color: var(--muted); }
 .cost { text-align: right; white-space: nowrap; }
 .edit { border: 0; border-radius: .4rem; background: transparent; color: var(--violet); padding: .18rem .35rem; font-weight: 700; }
 .empty { padding: 2.2rem 1rem; text-align: center; color: var(--muted); border-top: 1px solid var(--line); }
