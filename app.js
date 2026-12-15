@@ -1,14 +1,14 @@
 const budgets = { SD: 5000, RM: 13000, RQ: 5000 };
-const expenseColumns = 'id,child,item,cost_cents,remarks,created_at';
 const currency = new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD' });
 const byId = (id) => document.getElementById(id);
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 const dialog = byId('expense-dialog');
 const expenseForm = byId('expense-form');
-const signInForm = byId('sign-in');
+const unlockForm = byId('unlock');
+const storageKey = 'family-spending-browser-access';
 
-let client;
-let account = null;
+let api;
+let accessToken = null;
 let child = 'SD';
 let expenses = null;
 let readError = false;
@@ -23,6 +23,30 @@ function showMessage(id, message = '') {
 
 function formatMoney(cents) {
   return currency.format(cents / 100);
+}
+
+async function callApi(name, params) {
+  const response = await fetch(`${api.url}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { apikey: api.publishableKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  if (!response.ok) {
+    const error = new Error('Supabase request failed');
+    error.status = response.status;
+    throw error;
+  }
+  return response.json();
+}
+
+function rememberAccess(token) {
+  try {
+    if (token) localStorage.setItem(storageKey, token);
+    else localStorage.removeItem(storageKey);
+    showMessage('setup-message');
+  } catch {
+    if (token) showMessage('setup-message', 'This browser can’t remember access. Enter the code again after reloading.');
+  }
 }
 
 function render() {
@@ -47,13 +71,15 @@ function render() {
   byId('donut-label').textContent = expenses ? (percent > 100 ? '>100%' : `${Math.round(percent)}%`) : '—';
 
   byId('add-expense').disabled = !expenses;
+  unlockForm.hidden = !api || Boolean(accessToken);
+  byId('lock-tracker').hidden = !accessToken;
   byId('expense-rows').replaceChildren(...rows.map(expenseRow));
   byId('retry').hidden = !readError;
   showMessage('ledger-error', readError ? 'Couldn’t load expenses from Supabase.' : '');
 
   let empty = '';
-  if (!client) empty = 'Connect Supabase to start tracking expenses.';
-  else if (!account) empty = 'Sign in to view and add expenses.';
+  if (!api) empty = 'Connect Supabase to start tracking expenses.';
+  else if (!accessToken) empty = 'Unlock the tracker to view and add expenses.';
   else if (readError) empty = '';
   else if (!expenses) empty = 'Loading expenses…';
   else if (!rows.length) empty = `No expenses for ${child} yet.`;
@@ -99,29 +125,24 @@ for (const [index, tab] of tabs.entries()) {
 }
 
 async function loadExpenses() {
-  const currentAccount = account;
-  if (!currentAccount) return;
+  const token = accessToken;
+  if (!token) return;
   readError = false;
   render();
 
   try {
     const all = [];
-    let cursor;
-    while (account === currentAccount) {
-      let query = client.from('family_expenses').select(expenseColumns)
-        .eq('owner_id', currentAccount.id).order('id').limit(500);
-      if (cursor) query = query.gt('id', cursor);
-      const { data, error } = await query;
-      if (error) throw error;
-      if (account !== currentAccount) return;
-      if (!data.length) break;
-      all.push(...data);
-      cursor = data.at(-1).id;
+    let cursor = null;
+    while (accessToken === token) {
+      const page = await callApi('family_ledger', { p_token: token, p_action: 'list', p_id: cursor });
+      if (accessToken !== token) return;
+      all.push(...page);
+      if (page.length < 500) break;
+      cursor = page.at(-1).id;
     }
     expenses = all.sort((a, b) => b.created_at.localeCompare(a.created_at));
   } catch (error) {
-    if (account !== currentAccount) return;
-    console.error('Could not load expenses', error);
+    if (accessToken !== token || handleExpiredAccess(error)) return;
     readError = true;
   }
   render();
@@ -140,8 +161,8 @@ function openExpense(expense) {
 }
 
 async function saveExpense(remove = false) {
-  if (saving || !draft || !account) return;
-  const currentAccount = account;
+  if (saving || !draft || !accessToken) return;
+  const token = accessToken;
   const { id, child: draftChild, existing } = draft;
   const fields = expenseForm.elements;
   const item = fields.item.value.trim();
@@ -165,20 +186,21 @@ async function saveExpense(remove = false) {
   showMessage('expense-error');
 
   try {
-    const table = client.from('family_expenses');
-    const changes = { item, cost_cents: cents, remarks: fields.remarks.value.trim() };
+    const params = { p_token: token, p_id: id };
     if (remove) {
-      const { error } = await table.delete().eq('id', id).eq('owner_id', currentAccount.id);
-      if (error) throw error;
-      if (account !== currentAccount) return;
+      await callApi('family_ledger', { ...params, p_action: 'delete' });
+      if (accessToken !== token) return;
       expenses = expenses.filter((expense) => expense.id !== id);
     } else {
-      const query = existing
-        ? table.update(changes).eq('id', id).eq('owner_id', currentAccount.id)
-        : table.upsert({ id, child: draftChild, ...changes }, { onConflict: 'id' });
-      const { data, error } = await query.select(expenseColumns).single();
-      if (error) throw error;
-      if (account !== currentAccount) return;
+      const data = await callApi('family_ledger', {
+        ...params,
+        p_action: existing ? 'edit' : 'add',
+        p_child: draftChild,
+        p_item: item,
+        p_cost_cents: cents,
+        p_remarks: fields.remarks.value.trim(),
+      });
+      if (accessToken !== token) return;
       expenses = [data, ...expenses.filter((expense) => expense.id !== id)]
         .sort((a, b) => b.created_at.localeCompare(a.created_at));
     }
@@ -186,8 +208,7 @@ async function saveExpense(remove = false) {
     render();
     byId('add-expense').focus();
   } catch (error) {
-    if (account !== currentAccount) return;
-    console.error('Could not change expense', error);
+    if (accessToken !== token || handleExpiredAccess(error)) return;
     showMessage('expense-error', remove ? 'Couldn’t delete the expense. Try again.' : 'Couldn’t save the expense. Try again.');
   } finally {
     saving = false;
@@ -213,65 +234,74 @@ byId('delete-expense').addEventListener('click', () => {
   if (confirm('Delete this expense?')) saveExpense(true);
 });
 
-signInForm.addEventListener('submit', async (event) => {
+unlockForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const { email, password } = signInForm.elements;
-  const submit = signInForm.querySelector('[type="submit"]');
+  const { code } = unlockForm.elements;
+  const submit = unlockForm.querySelector('[type="submit"]');
+  code.disabled = true;
   submit.disabled = true;
-  showMessage('sign-in-error');
+  showMessage('unlock-error');
 
   try {
-    const { error } = await client.auth.signInWithPassword({ email: email.value.trim(), password: password.value });
-    if (error) throw error;
-    signInForm.reset();
+    const token = await callApi('family_unlock', { p_code: code.value.trim() });
+    rememberAccess(token);
+    unlockForm.reset();
+    applyAccess(token);
   } catch (error) {
-    showMessage('sign-in-error', error.message || 'Couldn’t sign in. Try again.');
+    showMessage('unlock-error', error.status === 401 ? 'Incorrect family code.' : 'Couldn’t unlock the tracker. Try again.');
   } finally {
+    code.disabled = false;
     submit.disabled = false;
   }
 });
 
-byId('sign-out').addEventListener('click', async () => {
-  const button = byId('sign-out');
-  button.disabled = true;
-  showMessage('setup-message');
-  try {
-    const { error } = await client.auth.signOut({ scope: 'local' });
-    if (error) throw error;
-  } catch {
-    showMessage('setup-message', 'Couldn’t sign out. Try again.');
-  } finally {
-    button.disabled = false;
-  }
+byId('lock-tracker').addEventListener('click', () => {
+  const token = accessToken;
+  rememberAccess(null);
+  applyAccess(null);
+  unlockForm.elements.code.focus();
+  callApi('family_ledger', { p_token: token, p_action: 'lock' }).catch(() => {});
 });
 
-function applySession(session) {
-  const user = session?.user;
-  signInForm.hidden = Boolean(user);
-  byId('sign-out').hidden = !user;
-  if (user?.id === account?.id) {
-    render();
-    return;
-  }
-  account = user ?? null;
+function applyAccess(token) {
+  if (token === accessToken) return;
+  accessToken = token;
   expenses = null;
   readError = false;
+  showMessage('unlock-error');
   if (dialog.open) dialog.close();
-  if (account) loadExpenses();
+  if (token) loadExpenses();
   else render();
 }
 
+function handleExpiredAccess(error) {
+  if (error.status !== 401) return false;
+  rememberAccess(null);
+  applyAccess(null);
+  showMessage('unlock-error', 'Enter the family code to unlock this browser again.');
+  unlockForm.elements.code.focus();
+  return true;
+}
+
+window.addEventListener('storage', (event) => {
+  if (api && event.storageArea === localStorage && (event.key === storageKey || event.key === null)) {
+    applyAccess(event.newValue);
+  }
+});
+
 function connect() {
   const { url, publishableKey } = window.expenseTrackerConfig ?? {};
-  try {
-    if (!url || !publishableKey) throw new Error('Add the project URL and publishable key in supabase-config.js.');
-    if (!window.supabase) throw new Error('Couldn’t load Supabase. Check your connection and reload.');
-    client = window.supabase.createClient(url, publishableKey, { auth: { detectSessionInUrl: false } });
-    client.auth.onAuthStateChange((_event, session) => setTimeout(() => applySession(session), 0));
-  } catch (error) {
-    showMessage('setup-message', error.message);
+  if (!url || !publishableKey) {
+    showMessage('setup-message', 'Add the project URL and publishable key in supabase-config.js.');
     render();
+    return;
   }
+
+  api = { url: url.replace(/\/$/, ''), publishableKey };
+  render();
+  try {
+    applyAccess(localStorage.getItem(storageKey));
+  } catch { /* An unlocked session still works when browser storage is blocked. */ }
 }
 
 connect();

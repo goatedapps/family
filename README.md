@@ -2,17 +2,27 @@
 
 Track expenses and remaining balances for SD ($50), RM ($130), and RQ ($50).
 Each expense has an item, a cost in Singapore dollars, and optional remarks.
-The browser uses Supabase Auth and stores expenses in Supabase Postgres.
-One parent account manages all three tabs and can sign in from multiple devices.
+The same family code unlocks one shared ledger across browsers and devices.
+Supabase validates the code and issues a browser token that the app remembers locally.
+Use **Lock this browser** to require the code again on that browser.
 
 ## Supabase setup
 
-1. In the Supabase dashboard, open the SQL Editor and run the [table migration](supabase/migrations/20261215000000_create_family_expenses.sql) once.
+1. In the Supabase dashboard, open the SQL Editor and run the [table migration](supabase/migrations/20261215000000_create_family_expenses.sql) and [family-code migration](supabase/migrations/20261215000001_add_family_code.sql), in that order.
 2. Open the project's **Connect** dialog and paste the Project URL and publishable key into [supabase-config.js](supabase-config.js).
-3. Under **Authentication → Users**, create a confirmed email/password user for the parent and use that account to sign in to the tracker.
+3. Generate a random family code with at least 128 bits of entropy and compute its SHA-256 digest locally.
+   In SQL Editor, replace `SHA256_HEX` below with the hexadecimal digest.
 
-The migration enables Row Level Security, so signed-in users can access only the expenses created under their own account.
-Use the browser-safe publishable key in the configuration file and keep the project's secret and service-role keys private. [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys)
+```sql
+insert into family_spending_private.access_code (code_hash)
+values (decode('SHA256_HEX', 'hex'))
+on conflict (singleton) do update
+set code_hash = excluded.code_hash, generation = excluded.generation;
+```
+
+Running the same statement with a new code digest invalidates all remembered browser tokens.
+The family-code ledger contains shared expenses, while prior account-owned expenses stay under their original accounts.
+Keep the family code out of the repository and share it privately with the people who should have access.
 
 ## Run the app
 

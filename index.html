@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Family Spending</title>
   <link rel="stylesheet" href="styles.css">
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="supabase-config.js"></script>
   <script defer src="app.js"></script>
 </head>
@@ -13,18 +12,17 @@
   <main class="shell">
     <header class="page-header">
       <h1>Family Spending</h1>
-      <button type="button" class="quiet" id="sign-out" hidden>Sign out</button>
+      <button type="button" class="quiet" id="lock-tracker" hidden>Lock this browser</button>
     </header>
 
     <p class="notice" id="setup-message" role="status" hidden></p>
-    <form class="sign-in" id="sign-in" hidden>
-      <h2>Sign in to your family tracker</h2>
-      <div class="sign-in-fields">
-        <label>Email <input type="email" name="email" autocomplete="username" required></label>
-        <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
-        <button type="submit" class="primary">Sign in</button>
+    <form class="unlock" id="unlock" hidden>
+      <h2>Unlock your family tracker</h2>
+      <div class="unlock-fields">
+        <label>Family code <input type="password" name="code" autocomplete="off" spellcheck="false" maxlength="80" required></label>
+        <button type="submit" class="primary">Unlock</button>
       </div>
-      <p class="error" id="sign-in-error" role="alert" hidden></p>
+      <p class="error" id="unlock-error" role="alert" hidden></p>
     </form>
 
     <nav class="tabs" role="tablist" aria-label="Children">
