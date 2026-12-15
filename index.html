@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Family Spending</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="supabase-config.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="page-header">
+      <h1>Family Spending</h1>
+      <button type="button" class="quiet" id="sign-out" hidden>Sign out</button>
+    </header>
+
+    <p class="notice" id="setup-message" role="status" hidden></p>
+    <form class="sign-in" id="sign-in" hidden>
+      <h2>Sign in to your family tracker</h2>
+      <div class="sign-in-fields">
+        <label>Email <input type="email" name="email" autocomplete="username" required></label>
+        <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+        <button type="submit" class="primary">Sign in</button>
+      </div>
+      <p class="error" id="sign-in-error" role="alert" hidden></p>
+    </form>
+
+    <nav class="tabs" role="tablist" aria-label="Children">
+      <button type="button" id="tab-SD" role="tab" aria-selected="true" aria-controls="child-panel" data-child="SD">SD</button>
+      <button type="button" id="tab-RM" role="tab" aria-selected="false" aria-controls="child-panel" tabindex="-1" data-child="RM">RM</button>
+      <button type="button" id="tab-RQ" role="tab" aria-selected="false" aria-controls="child-panel" tabindex="-1" data-child="RQ">RQ</button>
+    </nav>
+
+    <section id="child-panel" role="tabpanel" aria-labelledby="tab-SD" tabindex="0">
+      <section class="overview" aria-labelledby="balance-heading">
+        <div class="balance" aria-live="polite" aria-atomic="true">
+          <h2 id="balance-heading">Balance left</h2>
+          <p class="balance-value" id="balance">—</p>
+          <dl class="totals">
+            <div><dt>Budget</dt><dd id="budget">$50.00</dd></div>
+            <div><dt>Spent</dt><dd id="spent">—</dd></div>
+          </dl>
+        </div>
+        <div class="chart" aria-hidden="true">
+          <div class="donut" id="donut"><span id="donut-label">—</span></div>
+          <div class="legend"><span>Spent</span><span>Left</span></div>
+        </div>
+      </section>
+
+      <section class="ledger" aria-labelledby="expenses-heading">
+        <div class="ledger-header">
+          <h2 id="expenses-heading">Expenses</h2>
+          <button type="button" class="primary" id="add-expense" disabled><span aria-hidden="true">+</span> Add expense</button>
+        </div>
+        <p class="error ledger-error" id="ledger-error" role="alert" hidden></p>
+        <button type="button" class="quiet retry" id="retry" hidden>Try again</button>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Item</th><th scope="col" class="cost">Cost</th><th scope="col">Remarks</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody id="expense-rows"></tbody>
+          </table>
+        </div>
+        <p class="empty" id="empty-state" role="status">Checking connection…</p>
+      </section>
+    </section>
+  </main>
+
+  <dialog id="expense-dialog" aria-labelledby="expense-title">
+    <form id="expense-form">
+      <h2 id="expense-title">Add expense</h2>
+      <label>Item <input name="item" maxlength="120" required autofocus></label>
+      <label>Cost ($) <input name="cost" inputmode="decimal" maxlength="9" placeholder="0.00" required></label>
+      <label>Remarks <span class="optional">(optional)</span><textarea name="remarks" rows="3" maxlength="1000"></textarea></label>
+      <p class="error" id="expense-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="danger" id="delete-expense" hidden>Delete</button>
+        <button type="button" class="quiet" id="cancel-expense">Cancel</button>
+        <button type="submit" class="primary" id="save-expense">Save expense</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
