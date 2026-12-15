@@ -4,6 +4,7 @@ const byId = (id) => document.getElementById(id);
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 const dialog = byId('expense-dialog');
 const expenseForm = byId('expense-form');
+const itemInput = expenseForm.elements.namedItem('item');
 const unlockForm = byId('unlock');
 const storageKey = 'family-spending-browser-access';
 
@@ -151,7 +152,7 @@ async function loadExpenses() {
 function openExpense(expense) {
   draft = { id: expense?.id ?? crypto.randomUUID(), child, existing: Boolean(expense) };
   expenseForm.reset();
-  expenseForm.elements.item.value = expense?.item ?? '';
+  itemInput.value = expense?.item ?? '';
   expenseForm.elements.cost.value = expense ? (expense.cost_cents / 100).toFixed(2) : '';
   expenseForm.elements.remarks.value = expense?.remarks ?? '';
   byId('expense-title').textContent = `${expense ? 'Edit' : 'Add'} expense for ${child}`;
@@ -165,14 +166,14 @@ async function saveExpense(remove = false) {
   const token = accessToken;
   const { id, child: draftChild, existing } = draft;
   const fields = expenseForm.elements;
-  const item = fields.item.value.trim();
+  const item = itemInput.value.trim();
   const amount = fields.cost.value.trim();
   const validAmount = /^(?:\d{1,6}(?:\.\d{1,2})?|\.\d{1,2})$/.test(amount);
   const cents = Math.round(Number(amount) * 100);
 
   if (!remove && !item) {
     showMessage('expense-error', 'Enter an item name.');
-    fields.item.focus();
+    itemInput.focus();
     return;
   }
   if (!remove && (!validAmount || cents <= 0)) {
